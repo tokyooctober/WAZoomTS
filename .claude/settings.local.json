@@ -4,7 +4,14 @@
       "Bash(dir:*)",
       "Bash(npm install:*)",
       "Bash(npx jest:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(npm audit *)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('vulns:', list\\(d['vulnerabilities'].keys\\(\\)\\)[:10]\\); print\\('metadata:', d.get\\('metadata',{}\\)\\)\")",
+      "Bash(node *)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('eslint version:', d['version']\\)\")",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('plugin version:', d['version']\\)\")",
+      "Bash(npm run *)",
+      "Bash(npx license-checker *)"
     ]
   }
 }

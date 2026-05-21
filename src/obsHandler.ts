@@ -22,8 +22,8 @@ export async function startObsRecording(): Promise<void> {
   } finally {
     try {
       await obs.disconnect();
-    } catch {
-      // ignore disconnect errors
+    } catch (err) {
+      logger.warn(`OBS disconnect failed: ${(err as Error).message}`);
     }
   }
 }

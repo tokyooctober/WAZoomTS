@@ -10,7 +10,8 @@ A locally-running TypeScript bot that:
 5. Converts `https://zoom.us/j/<id>?pwd=<pwd>` links to `zoommtg://zoom.us/join?confno=<id>&pwd=<pwd>`
 6. Launches the Zoom native Windows app via the `zoommtg://` URI scheme
 7. Using API to start recording in Obstudio.
-8. Logs every detection and launch event with a timestamp
+8. Moves the Zoom small profile window off-screen after Zoom is launched.
+9. Logs every detection and launch event with a timestamp
 
 **Target user:** Single operator running this on their own Windows PC, 24/7.  
 **Success:** Receiving a Zoom invite link from the configured contact automatically opens Zoom.
@@ -28,13 +29,27 @@ A locally-running TypeScript bot that:
 ## Commands
 
 ```
-Install:  npm install
-Dev:      npx tsx src/index.ts
-Build:    npx tsc
-Start:    node dist/index.js
-Lint:     npx eslint src/ --ext .ts
-Test:     npx jest
+Install:        npm install
+Dev (default):  npx tsx src/index.ts
+Dev (yesterday):npx tsx src/index.ts --date yesterday
+Dev (specific): npx tsx src/index.ts --date 2026-04-23
+Build:          npx tsc
+Start:          node dist/index.js
+Start (date):   node dist/index.js --date yesterday
+Lint:           npx eslint src/ --ext .ts
+Test:           npx jest
 ```
+
+## CLI Parameters
+
+| Flag             | Values                       | Default     | Description                                                    |
+|------------------|------------------------------|-------------|----------------------------------------------------------------|
+| `--date <value>` | `yesterday` or `YYYY-MM-DD` | today (now) | Treat messages from midnight of this date onward as unread |
+
+**Behavior:**
+- When omitted, `botStartTime` is set to the current Unix timestamp (existing behavior — only messages arriving after the bot starts are processed).
+- When `--date yesterday` or `--date 2026-04-23` is provided, `botStartTime` is set to **00:00:00 local time** on that date. Messages from that date onward (up to now) are treated as unread and processed normally.
+- Invalid values (unrecognized strings, malformed dates, future dates) cause the bot to print an error and exit with a non-zero code.
 
 ## Project Structure
 
@@ -43,6 +58,7 @@ WaZoomTS/
 ├── src/
 │   ├── index.ts                    # Entry point — wires up bot and starts it
 │   ├── bot.ts                      # Baileys connection, session management, message routing
+│   ├── cli.ts                      # Parses process.argv; resolves --date to a Unix timestamp
 │   ├── zoomHandler.ts              # Zoom URL detection, zoommtg:// conversion, Windows launch
 │   ├── logger.ts                   # Winston logger setup
 │   └── config.ts                   # Config loader (reads .env, validates required fields)
@@ -93,6 +109,11 @@ export async function launchZoom(zoommtgUrl: string): Promise<void> {
   - test zoom link not launch for read msg
   - test unread zoom link used to launch zoom.
   - test API to start recording in OBStudio.
+  - `parseDateArg('yesterday')` → midnight of local yesterday (Unix seconds)
+  - `parseDateArg('2026-04-23')` → midnight of that date (Unix seconds)
+  - `parseDateArg(undefined)` → current time (≈ `Date.now() / 1000`)
+  - Invalid value (`'foo'`, `'2099-99-99'`) → throws / exits non-zero
+  - `isUnread()` with a date-override botStartTime — messages before midnight excluded, messages after midnight included
 - **What NOT to test:** Baileys connection (requires live WhatsApp session)
 
 ## Boundaries
@@ -101,15 +122,26 @@ export async function launchZoom(zoommtgUrl: string): Promise<void> {
   - Log every Zoom detection with full URL and timestamp
   - Validate `WATCH_PHONE` is set before starting
   - Gitignore `auth_info_baileys/`, `logs/`, `.env`
+  - On `SIGINT` (`^C`) or `SIGTERM`: set a `shuttingDown` flag, call `sock.end()` to close the WebSocket gracefully, wait 500 ms for `saveCreds` to flush, then `process.exit(0)`. The `connection === 'close'` reconnect loop must check `shuttingDown` and skip reconnect during this window.
 
 - **Ask first:**
   - Adding new npm dependencies
   - Changing the Baileys auth strategy
   - Adding WhatsApp reply behavior
 
+- **Config env vars:**
+  | Variable | Required | Description |
+  |----------|----------|-------------|
+  | `WATCH_PHONE` | Yes | Phone digits only (e.g. `6591076999`) |
+  | `WATCH_LID` | No | Pin a `@lid` JID; skips auto-discovery |
+  | `WATCH_BROADCAST` | No | Comma-separated `@broadcast` JIDs from the watched contact's broadcast lists |
+  | `LOG_LEVEL` | No | Winston log level (default `debug`) |
+  | `OBS_HOST/PORT/PASSWORD` | No | OBS WebSocket settings |
+
 - **Never:**
   - Commit `auth_info_baileys/` or `.env` to version control
   - Use `eval` or dynamic `require` with user-provided input
+  - Leave a `catch` block empty or comment-only — every caught exception must be logged at `warn` or `error` level with the error message
 
 ## Success Criteria
 
@@ -121,3 +153,6 @@ export async function launchZoom(zoommtgUrl: string): Promise<void> {
 - [ ] Sending a Zoom link from a non-configured contact → nothing happens
 - [ ] All events appear in `logs/bot.log` with timestamps
 - [ ] `npm test` — all unit tests pass
+- [ ] `npx tsx src/index.ts --date yesterday` processes Zoom links from yesterday's messages
+- [ ] `npx tsx src/index.ts --date 2026-04-23` processes Zoom links from that specific date onward
+- [ ] An invalid `--date` value prints a clear error and exits non-zero

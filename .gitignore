@@ -2,4 +2,5 @@ node_modules/
 dist/
 auth_info_baileys/
 logs/
+coverage/
 .env

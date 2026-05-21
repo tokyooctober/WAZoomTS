@@ -1,14 +1,17 @@
 import { createLogger, format, transports } from 'winston';
 import * as path from 'path';
+import * as dotenv from 'dotenv';
+
+dotenv.config({ override: true });
 
 const { combine, timestamp, printf, colorize } = format;
 
 const logFormat = printf(({ level, message, timestamp: ts }) => {
-  return `${ts} [${level}] ${message}`;
+  return `${String(ts)} [${level}] ${String(message)}`;
 });
 
 export const logger = createLogger({
-  level: process.env.LOG_LEVEL || 'debug',
+  level: (process.env.LOG_LEVEL || 'debug').trim(),
   format: combine(timestamp(), logFormat),
   transports: [
     new transports.Console({
